@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blogger HTML Converter (ZeistManga / Custom Theme Edition)</title>
+    <style>
+        :root {
+            --bg-base: #0f172a;
+            --bg-surface: #1e293b;
+            --border-color: #334155;
+            --accent-primary: #0ea5e9;
+            --accent-success: #10b981;
+            --text-heading: #f8fafc;
+            --text-body: #cbd5e1;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-base);
+            color: var(--text-body);
+            padding: 2rem;
+            line-height: 1.6;
+        }
+
+        .wrapper {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        .header-box {
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            border: 1px solid var(--border-color);
+            padding: 2rem;
+            border-radius: 12px;
+            margin-bottom: 2rem;
+            border-left: 4px solid var(--accent-primary);
+        }
+
+        h1 {
+            color: var(--text-heading);
+            font-size: 1.8rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .alert-info {
+            background-color: rgba(14, 165, 233, 0.1);
+            border: 1px solid rgba(14, 165, 233, 0.3);
+            color: #7dd3fc;
+            padding: 1rem;
+            border-radius: 8px;
+            margin-top: 1rem;
+            font-size: 0.95rem;
+        }
+
+        .panel {
+            background-color: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+        }
+
+        textarea {
+            width: 100%;
+            height: 250px;
+            background-color: var(--bg-base);
+            color: #e2e8f0;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 1rem;
+            font-family: monospace;
+            margin-top: 1rem;
+            resize: vertical;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: var(--accent-primary);
+        }
+
+        .btn {
+            background-color: var(--accent-primary);
+            color: white;
+            border: none;
+            padding: 0.8rem 1.5rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            margin-top: 1rem;
+            transition: 0.2s;
+        }
+
+        .btn:hover { background-color: #0284c7; }
+        .btn-success { background-color: var(--accent-success); }
+        .btn-success:hover { background-color: #059669; }
+
+        .result-card {
+            background-color: var(--bg-base);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 1.5rem;
+            margin-top: 1.5rem;
+        }
+
+        .result-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+    </style>
+</head>
+<body>
+
+<div class="wrapper">
+    <div class="header-box">
+        <h1>Blogger XML Converter (ZeistManga Edition)</h1>
+        <p>เวอร์ชันนี้ออกแบบมาสำหรับธีมมังงะ (เช่น ZeistManga) โดยเฉพาะ</p>
+        <div class="alert-info">
+            <strong>💡 สิ่งที่แก้ไขในเวอร์ชันนี้:</strong><br>
+            ถอดระบบการป้องกัน CSS ออก (ลบ all: revert; และ Wrapper) เพื่อให้เนื้อหาทำงานร่วมกับโครงสร้าง โค้ดข้อมูล และ Layout ของธีมมังงะที่คุณใช้งานอยู่ได้อย่างสมบูรณ์ โดยยังคงแก้ปัญหาภาษาไทยเพี้ยนไว้เหมือนเดิม
+        </div>
+    </div>
+
+    <div class="panel">
+        <h3>วางโค้ด XML ที่นี่</h3>
+        <textarea id="xmlInput" placeholder="วางโค้ด XML Feed..."></textarea>
+        <button class="btn" id="processBtn">แปลงโค้ดสำหรับนำไปโพสต์</button>
+    </div>
+
+    <div id="resultsContainer"></div>
+</div>
+
+<script>
+    document.getElementById('processBtn').addEventListener('click', function() {
+        const rawXml = document.getElementById('xmlInput').value.trim();
+        const container = document.getElementById('resultsContainer');
+        container.innerHTML = '';
+
+        if (!rawXml) {
+            alert('กรุณาวางโค้ด XML');
+            return;
+        }
+
+        try {
+            let cleanXmlStr = rawXml;
+            if (cleanXmlStr.includes('<feed')) {
+                cleanXmlStr = cleanXmlStr.substring(cleanXmlStr.indexOf('<feed'));
+            }
+
+            const parser = new DOMParser();
+            const xmlDoc = parser.parseFromString(cleanXmlStr, 'text/xml');
+            
+            const entries = xmlDoc.getElementsByTagName('entry');
+            if (entries.length === 0) throw new Error('ไม่พบข้อมูลบทความ <entry>');
+
+            for (let i = 0; i < entries.length; i++) {
+                const entry = entries[i];
+                let rawTitle = entry.getElementsByTagName('title')[0]?.textContent || 'Untitled';
+                let rawContent = entry.getElementsByTagName('content')[0]?.textContent || '';
+
+                let cleanTitle = decodeEntities(rawTitle);
+                let cleanContent = decodeEntities(rawContent);
+
+                createResultCard(cleanTitle, cleanContent, container);
+            }
+        } catch (err) {
+            alert('Error: ' + err.message);
+        }
+    });
+
+    function decodeEntities(str) {
+        if (!str) return '';
+        let current = str.replace(/&#(\d+);/g, (m, dec) => String.fromCharCode(dec))
+                         .replace(/&#x([0-9a-f]+);/gi, (m, hex) => String.fromCharCode(parseInt(hex, 16)));
+        
+        let prev = '';
+        let count = 0;
+        while (current !== prev && count < 3) {
+            prev = current;
+            current = current.replace(/&amp;#(\d+);/g, (m, dec) => String.fromCharCode(dec))
+                             .replace(/&amp;([a-z0-9]+);/gi, (m, entity) => {
+                                 const map = { 'amp': '&', 'lt': '<', 'gt': '>', 'quot': '"', 'apos': "'" };
+                                 return map[entity.toLowerCase()] || m;
+                             });
+            count++;
+        }
+        return current;
+    }
+
+    function createResultCard(title, content, container) {
+        const card = document.createElement('div');
+        card.className = 'result-card';
+
+        const header = document.createElement('div');
+        header.className = 'result-header';
+        
+        const h4 = document.createElement('h4');
+        h4.textContent = title;
+        h4.style.color = 'var(--text-heading)';
+        
+        const btnGroup = document.createElement('div');
+        
+        const btnTitle = document.createElement('button');
+        btnTitle.className = 'btn';
+        btnTitle.style.marginRight = '10px';
+        btnTitle.style.marginTop = '0';
+        btnTitle.textContent = '1. ก๊อปปี้ชื่อเรื่อง';
+        btnTitle.onclick = () => copyText(title, btnTitle);
+
+        const btnHtml = document.createElement('button');
+        btnHtml.className = 'btn btn-success';
+        btnHtml.style.marginTop = '0';
+        btnHtml.textContent = '2. ก๊อปปี้โค้ดไปวางใน มุมมอง HTML';
+        
+        // V3: No wrapper, just raw cleaned HTML
+        const finalHtml = content;
+        
+        btnHtml.onclick = () => copyText(finalHtml, btnHtml);
+
+        btnGroup.appendChild(btnTitle);
+        btnGroup.appendChild(btnHtml);
+        header.appendChild(h4);
+        header.appendChild(btnGroup);
+        card.appendChild(header);
+        
+        container.appendChild(card);
+    }
+
+    function copyText(text, btn) {
+        navigator.clipboard.writeText(text);
+        const originalText = btn.textContent;
+        btn.textContent = 'คัดลอกแล้ว!';
+        setTimeout(() => btn.textContent = originalText, 2000);
+    }
+</script>
+
+</body>
+</html>
